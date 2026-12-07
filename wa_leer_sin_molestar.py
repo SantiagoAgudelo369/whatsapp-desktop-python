@@ -25,6 +25,45 @@ import mis_textos as T  # noqa: E402
 
 u = ctypes.windll.user32
 SIN_MOVER = 0x0001 | 0x0002 | 0x0010      # sin cambiar tamaño, sin mover, sin activar
+SOLO_HORA = re.compile(r"^\d{1,2}:\d{2}\s*[ap]\.\s*m\.$")
+DIAS = {"hoy", "ayer", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"}
+NO_LEIDOS = re.compile(r"^\d+ mensajes? no leídos?$", re.I)   # la raya de "1 mensaje no leído" aparece y se va sola
+HORA_FILA = re.compile(r"\d{1,2}:\d{2}\s*[ap]\.\s*m\.|\b(?:ayer|lunes|martes|miércoles|jueves|viernes|sábado|domingo)\b"
+                       r"|\d{1,2}/\d{1,2}/\d{2,4}", re.I)
+
+
+def mensajes(filas):
+    """[(quién, texto)] en orden. El panel trae un grupo 'Tú:' o '<nombre>:' antes de cada mensaje."""
+    out, quien = [], None
+    for tipo, n in filas:
+        if tipo == "GroupControl" and n.endswith(":") and len(n) < 70:
+            quien = n[:-1].strip()
+            continue
+        if tipo == "TextControl" and quien and not SOLO_HORA.match(n) and n.lower() not in DIAS and not NO_LEIDOS.match(n):
+            out.append((quien, n))
+        # una nota de voz no trae texto: se marca para que no desaparezca de la lectura
+        if tipo == "ButtonControl" and quien and n.lower().startswith(("reproducir mensaje de voz", "pausar mensaje de voz")):
+            out.append((quien, "[nota de voz]"))
+    return out
+
+
+def fila_chat(esperado):
+    """Comienzo del último mensaje según la fila de ese chat en la lista, sin abrirlo. "" si la fila no está dibujada."""
+    hwnd = T.ventana_wa()
+    if not hwnd:
+        return ""
+    mejor = ""
+    for _c, tipo, nombre in T.recorrer(hwnd):
+        if tipo == "DataItemControl":
+            n = " ".join((nombre or "").split())
+            # con mensajes sin leer la fila empieza por "1 mensaje no leído", así que el nombre se busca adentro
+            if esperado.lower() in n.lower() and len(n) > len(mejor):
+                mejor = n
+    desde = mejor.lower().find(esperado.lower())
+    m = HORA_FILA.search(mejor, desde + len(esperado)) if desde >= 0 else None
+    previa = mejor[m.end():].strip()[:80] if m else ""
+    # mientras la persona escribe o graba, la fila dice eso en vez del último mensaje: no cuenta como cambio
+    return "" if re.match(r"(escribiendo|grabando audio)", previa, re.I) else previa
 
 
 def ventana_principal():
@@ -75,14 +114,12 @@ def con_ventana_dibujada(leer, espera=4.0):
 
 def leer_chat(num, esperado):
     """{'chat_abierto': bool, 'mensajes': [(quién, texto)], 'fila': str}"""
-    import wa_vigilar as V
-
     def leer(web):
         caja, nombre = C.caja_del_chat(web, num, esperado)
-        fila = V.fila_chat(esperado)
+        fila = fila_chat(esperado)
         if not caja:
             return {"chat_abierto": False, "abierto": nombre, "mensajes": [], "fila": fila}
-        return {"chat_abierto": True, "abierto": nombre, "mensajes": V.mensajes(C.textos_del_panel(caja)), "fila": fila}
+        return {"chat_abierto": True, "abierto": nombre, "mensajes": mensajes(C.textos_del_panel(caja)), "fila": fila}
 
     return con_ventana_dibujada(leer)
 

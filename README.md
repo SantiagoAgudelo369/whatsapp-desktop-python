@@ -6,6 +6,20 @@ equivocado. Leen la ventana por accesibilidad (UI Automation) y comprueban cada 
 Lo que las hizo necesarias: buscar un contacto por nombre con Ctrl+F abre a veces otro chat, porque la búsqueda
 también encuentra el texto de los mensajes. Por eso todo se abre por número exacto y se verifica el nombre del chat.
 
+*English: Python tools that let a script or an AI agent read and reply to WhatsApp Desktop chats on Windows through UI
+Automation, with checks before every Enter so a message never lands in the wrong chat.*
+
+## Instalación
+
+Windows 10 u 11, Python 3.10 o más nuevo y WhatsApp Desktop de la Microsoft Store, con la sesión ya abierta.
+
+```powershell
+git clone https://github.com/SantiagoAgudelo369/whatsapp-desktop-python
+cd whatsapp-desktop-python
+pip install uiautomation pyautogui pygetwindow pyperclip pywin32
+pip install pyaudiowpatch faster-whisper   # solo para notas de voz
+```
+
 ## mis_textos.py: textos para ti mismo
 
 Deja en tu propio chat ("Tú") los textos que vas a mandar desde tu cuenta, uno por mensaje.
@@ -49,6 +63,6 @@ Si escribió, no manda nada y muestra lo nuevo (sale con código 11).
 6. Después: caja vacía, el mensaje visible en el chat y su estado distinto de "Pendiente".
 7. Al terminar cierra WhatsApp, para que otra automatización no escriba en un chat que quedó abierto.
 
-Dependencias: `uiautomation`, `pyautogui`, `pyperclip`, `pywin32` y WhatsApp Desktop de la Microsoft Store.
+## Licencia
 
-Licencia MIT.
+MIT (archivo LICENSE).
